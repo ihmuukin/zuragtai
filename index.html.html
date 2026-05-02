@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NOVA — AI Image Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050508;
+    --surface: rgba(255,255,255,0.03);
+    --surface-hover: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.08);
+    --border-bright: rgba(120,200,255,0.3);
+    --text: #e8eaf0;
+    --text-dim: rgba(232,234,240,0.45);
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0,212,255,0.15);
+    --cyan-glow: rgba(0,212,255,0.4);
+    --violet: #7c5cfc;
+    --violet-dim: rgba(124,92,252,0.12);
+    --amber: #ffb347;
+    --green: #00ffaa;
+    --red: #ff4d6d;
+    --radius: 12px;
+    --radius-lg: 20px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'JetBrains Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated Background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 10% 20%, rgba(0,212,255,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 90% 80%, rgba(124,92,252,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(0,255,170,0.02) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Grid overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(5,5,8,0.85);
+    backdrop-filter: blur(20px);
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    box-shadow: 0 0 20px var(--cyan-glow);
+  }
+
+  .logo span { color: var(--cyan); }
+
+  .header-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+    background: var(--cyan-dim);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    color: var(--cyan);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .status-dot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Main Layout ── */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 20px;
+    padding: 24px 0 40px;
+    min-height: calc(100vh - 73px);
+  }
+
+  /* ── Left Column ── */
+  .left-col { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Section header */
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Prompt Area */
+  .prompt-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.3s;
+  }
+
+  .prompt-card:focus-within {
+    border-color: var(--border-bright);
+    box-shadow: 0 0 30px rgba(0,212,255,0.06), inset 0 0 30px rgba(0,212,255,0.02);
+  }
+
+  .prompt-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .prompt-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .prompt-label .icon {
+    width: 22px;
+    height: 22px;
+    background: linear-gradient(135deg, var(--cyan-dim), var(--violet-dim));
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+  }
+
+  .char-count {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    resize: none;
+    min-height: 120px;
+  }
+
+  textarea::placeholder { color: rgba(232,234,240,0.2); }
+
+  /* Prompt suggestions */
+  .prompt-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .tag {
+    font-size: 11px;
+    padding: 4px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tag:hover {
+    border-color: var(--border-bright);
+    color: var(--cyan);
+    background: var(--cyan-dim);
+  }
+
+  /* Negative prompt */
+  .neg-prompt-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    backdrop-filter: blur(10px);
+  }
+
+  .neg-label {
+    font-size: 11px;
+    color: var(--red);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .neg-prompt-card textarea {
+    min-height: 50px;
+    font-size: 12px;
+  }
+
+  /* Style presets row */
+  .presets-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+
+  .preset-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 6px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .preset-btn .preset-icon { font-size: 18px; margin-bottom: 4px; }
+  .preset-btn .preset-name { font-size: 10px; letter-spacing: 0.5px; }
+
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--border-bright);
+    background: var(--cyan-dim);
+    color: var(--cyan);
+    box-shadow: 0 0 16px rgba(0,212,255,0.1);
+  }
+
+  /* Generate Button */
+  .generate-section {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .generate-btn {
+    flex: 1;
+    padding: 16px 28px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+    box-shadow: 0 4px 30px rgba(0,212,255,0.25), 0 4px 30px rgba(124,92,252,0.15);
+  }
+
+  .generate-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .generate-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 40px rgba(0,212,255,0.35), 0 8px 40px rgba(124,92,252,0.25); }
+  .generate-btn:hover::before { opacity: 1; }
+  .generate-btn:active { transform: translateY(0); }
+  .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .generate-btn .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  .variation-btn {
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .variation-btn:hover {
+    border-color: var(--border-bright);
+    color: var(--cyan);
+    background: var(--cyan-dim);
+  }
+
+  /* Output Area */
+  .output-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    min-height: 480px;
+    display: flex;
+    flex-direction: column;
+    backdrop-filter: blur(10px);
+    position: relative;
+  }
+
+  .output-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .output-info { font-size: 11px; color: var(--text-dim); }
+  .output-info span { color: var(--cyan); }
+
+  .output-actions { display: flex; gap: 6px; }
+
+  .action-btn {
+    padding: 5px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .action-btn:hover {
+    border-color: var(--border-bright);
+    color: var(--cyan);
+  }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--text-dim);
+  }
+
+  .empty-visual {
+    width: 80px;
+    height: 80px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    background: var(--surface);
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .empty-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--text);
+  }
+
+  .empty-desc { font-size: 12px; text-align: center; max-width: 260px; line-height: 1.6; }
+
+  /* Image result */
+  .image-result {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  #generatedImage {
+    max-width: 100%;
+    max-height: 420px;
+    border-radius: var(--radius);
+    object-fit: contain;
+    display: none;
+    animation: imageReveal 0.6s ease forwards;
+  }
+
+  @keyframes imageReveal {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Loading state */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    background: rgba(5,5,8,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 10;
+  }
+
+  .loading-overlay.active { display: flex; }
+
+  .loader-ring {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    border-top: 2px solid var(--cyan);
+    border-right: 2px solid var(--violet);
+    animation: spin 1s linear infinite;
+    box-shadow: 0 0 20px var(--cyan-glow);
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text { font-size: 13px; color: var(--text-dim); }
+
+  .loading-progress {
+    width: 200px;
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .loading-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    border-radius: 2px;
+    animation: progress 3s ease-in-out forwards;
+  }
+
+  @keyframes progress {
+    0% { width: 0%; }
+    30% { width: 40%; }
+    60% { width: 70%; }
+    90% { width: 90%; }
+    100% { width: 95%; }
+  }
+
+  /* Error state */
+  .error-card {
+    background: rgba(255,77,109,0.08);
+    border: 1px solid rgba(255,77,109,0.3);
+    border-radius: var(--radius);
+    padding: 16px;
+    font-size: 12px;
+    color: #ff8099;
+    margin: 20px;
+    display: none;
+    line-height: 1.6;
+  }
+
+  /* ── Right Sidebar ── */
+  .sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    backdrop-filter: blur(10px);
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title::before {
+    content: '';
+    width: 3px;
+    height: 12px;
+    background: linear-gradient(var(--cyan), var(--violet));
+    border-radius: 2px;
+  }
+
+  /* Aspect ratio */
+  .ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+  .ratio-btn {
+    aspect-ratio: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    transition: all 0.2s;
+    padding: 8px 4px;
+  }
+
+  .ratio-preview {
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .ratio-btn:hover .ratio-preview, .ratio-btn.active .ratio-preview {
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+  }
+
+  .ratio-btn:hover, .ratio-btn.active {
+    border-color: var(--border-bright);
+    color: var(--cyan);
+    background: var(--cyan-dim);
+  }
+
+  .ratio-name { font-size: 9px; letter-spacing: 0.5px; }
+
+  /* Sliders */
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .param-name { font-size: 11px; color: var(--text-dim); }
+  .param-value { font-size: 11px; color: var(--cyan); font-weight: 500; }
+
+  input[type="range"] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    margin-bottom: 14px;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--cyan);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--cyan-glow);
+    transition: box-shadow 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 16px var(--cyan-glow);
+  }
+
+  /* Model selector */
+  .model-select {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 9px 12px;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    margin-bottom: 10px;
+  }
+
+  .model-select:focus { border-color: var(--border-bright); }
+
+  /* Toggles */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toggle-row:last-child { border-bottom: none; }
+
+  .toggle-label { font-size: 11px; color: var(--text-dim); }
+
+  .toggle {
+    width: 34px;
+    height: 18px;
+    background: var(--border);
+    border-radius: 9px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .toggle.on { background: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
+
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+
+  .toggle.on::after { transform: translateX(16px); }
+
+  /* Gallery Strip */
+  .gallery-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .gallery-thumb {
+    aspect-ratio: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--text-dim);
+  }
+
+  .gallery-thumb:hover {
+    border-color: var(--border-bright);
+    transform: scale(1.03);
+  }
+
+  .gallery-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 16px;
+    padding: 10px 0;
+  }
+
+  .stat { text-align: center; flex: 1; }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stat-name { font-size: 9px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  /* Prompt enhancement indicator */
+  .enhance-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    padding: 3px 8px;
+    background: rgba(0,255,170,0.08);
+    border: 1px solid rgba(0,255,170,0.2);
+    border-radius: 20px;
+    color: var(--green);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .sidebar { order: -1; }
+    .presets-row { grid-template-columns: repeat(5, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">✦</div>
+      NO<span>VA</span>
+      <div class="header-badge">AI STUDIO</div>
+    </div>
+    <div class="header-right">
+      <div class="status-dot">
+        <div class="dot"></div>
+        Stability AI · Online
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column -->
+    <div class="left-col">
+
+      <div class="section-label">Prompt оруулах</div>
+
+      <!-- Main prompt -->
+      <div class="prompt-card">
+        <div class="prompt-top">
+          <div class="prompt-label">
+            <div class="icon">✍</div>
+            Image Prompt
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="enhance-badge">✦ Auto-enhance ON</div>
+            <div class="char-count"><span id="charCount">0</span>/1500</div>
+          </div>
+        </div>
+        <textarea id="promptInput" rows="5" placeholder="Describe your vision... e.g. 'Cyberpunk Tokyo street at night, neon reflections on wet pavement, cinematic'"></textarea>
+        <div class="prompt-suggestions">
+          <span style="font-size:10px; color: var(--text-dim); margin-right:4px;">Quick tags:</span>
+          <div class="tag" onclick="appendTag('cinematic lighting')">cinematic lighting</div>
+          <div class="tag" onclick="appendTag('8k ultra detailed')">8k ultra detailed</div>
+          <div class="tag" onclick="appendTag('photorealistic')">photorealistic</div>
+          <div class="tag" onclick="appendTag('golden hour')">golden hour</div>
+          <div class="tag" onclick="appendTag('bokeh background')">bokeh background</div>
+          <div class="tag" onclick="appendTag('macro shot')">macro shot</div>
+          <div class="tag" onclick="appendTag('neon glow')">neon glow</div>
+          <div class="tag" onclick="appendTag('wide angle')">wide angle</div>
+        </div>
+      </div>
+
+      <!-- Negative prompt -->
+      <div class="neg-prompt-card">
+        <div class="neg-label">⊖ Negative Prompt (Хасах зүйл)</div>
+        <textarea id="negPrompt" rows="2" placeholder="blurry, low quality, distorted, watermark, text..."></textarea>
+      </div>
+
+      <div class="section-label">Style сонгох</div>
+
+      <!-- Style presets -->
+      <div class="presets-row">
+        <button class="preset-btn active" data-style="photorealistic" onclick="setStyle(this)">
+          <div class="preset-icon">📸</div>
+          <div class="preset-name">Photo</div>
+        </button>
+        <button class="preset-btn" data-style="digital art" onclick="setStyle(this)">
+          <div class="preset-icon">🎨</div>
+          <div class="preset-name">Digital Art</div>
+        </button>
+        <button class="preset-btn" data-style="oil painting" onclick="setStyle(this)">
+          <div class="preset-icon">🖌️</div>
+          <div class="preset-name">Oil Paint</div>
+        </button>
+        <button class="preset-btn" data-style="anime style" onclick="setStyle(this)">
+          <div class="preset-icon">⛩️</div>
+          <div class="preset-name">Anime</div>
+        </button>
+        <button class="preset-btn" data-style="cyberpunk aesthetic" onclick="setStyle(this)">
+          <div class="preset-icon">🌆</div>
+          <div class="preset-name">Cyberpunk</div>
+        </button>
+      </div>
+
+      <!-- Generate -->
+      <div class="generate-section">
+        <button class="generate-btn" id="generateBtn" onclick="generateImage()">
+          <div class="btn-inner">
+            <span>✦</span>
+            <span>GENERATE IMAGE</span>
+          </div>
+        </button>
+        <button class="variation-btn" title="Variation үүсгэх" onclick="generateVariation()">⟳</button>
+      </div>
+
+      <div class="section-label">Гаралт</div>
+
+      <!-- Output -->
+      <div class="output-card" id="outputCard">
+        <div class="output-toolbar">
+          <div class="output-info">Resolution: <span id="resInfo">—</span> · Model: <span id="modelInfo">sd3.5-large</span></div>
+          <div class="output-actions">
+            <button class="action-btn" id="downloadBtn" onclick="downloadImage()" style="display:none">⬇ Download</button>
+            <button class="action-btn" id="shareBtn" onclick="copyPrompt()" style="display:none">⎘ Copy prompt</button>
+          </div>
+        </div>
+
+        <div class="loading-overlay" id="loadingOverlay">
+          <div class="loader-ring"></div>
+          <div class="loading-text" id="loadingText">Зураг боловсруулж байна...</div>
+          <div class="loading-progress"><div class="loading-progress-bar" id="progressBar"></div></div>
+        </div>
+
+        <div class="empty-state" id="emptyState">
+          <div class="empty-visual">🖼</div>
+          <div class="empty-title">Зураг гарах талбар</div>
+          <div class="empty-desc">Prompt бичээд Generate дарна уу. AI танай санааг бодит дүрслэл болгоно.</div>
+        </div>
+
+        <div class="image-result" id="imageResult" style="display:none;">
+          <img id="generatedImage" src="" alt="Generated">
+        </div>
+
+        <div class="error-card" id="errorCard"></div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar -->
+    <div class="sidebar">
+
+      <!-- Aspect Ratio -->
+      <div class="panel">
+        <div class="panel-title">Aspect Ratio</div>
+        <div class="ratio-grid">
+          <button class="ratio-btn active" data-ratio="1:1" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:28px; height:28px;"></div>
+            <div class="ratio-name">1:1</div>
+          </button>
+          <button class="ratio-btn" data-ratio="16:9" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:36px; height:20px;"></div>
+            <div class="ratio-name">16:9</div>
+          </button>
+          <button class="ratio-btn" data-ratio="9:16" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:20px; height:36px;"></div>
+            <div class="ratio-name">9:16</div>
+          </button>
+          <button class="ratio-btn" data-ratio="4:3" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:32px; height:24px;"></div>
+            <div class="ratio-name">4:3</div>
+          </button>
+          <button class="ratio-btn" data-ratio="3:4" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:24px; height:32px;"></div>
+            <div class="ratio-name">3:4</div>
+          </button>
+          <button class="ratio-btn" data-ratio="21:9" onclick="setRatio(this)">
+            <div class="ratio-preview" style="width:42px; height:18px;"></div>
+            <div class="ratio-name">21:9</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Model & Params -->
+      <div class="panel">
+        <div class="panel-title">Model & Parameters</div>
+
+        <div style="font-size:10px; color: var(--text-dim); margin-bottom:6px;">ENGINE</div>
+        <select class="model-select" id="modelSelect" onchange="updateModelInfo()">
+          <option value="sd3.5-large">Stable Diffusion 3.5 Large</option>
+          <option value="sd3.5-large-turbo">SD 3.5 Large Turbo ⚡</option>
+          <option value="sd3.5-medium">Stable Diffusion 3.5 Medium</option>
+          <option value="sd3-large">Stable Diffusion 3 Large</option>
+        </select>
+
+        <div class="param-row">
+          <span class="param-name">CFG Scale</span>
+          <span class="param-value" id="cfgVal">7.0</span>
+        </div>
+        <input type="range" min="1" max="20" value="7" step="0.5" oninput="document.getElementById('cfgVal').textContent = parseFloat(this.value).toFixed(1)">
+
+        <div class="param-row">
+          <span class="param-name">Steps</span>
+          <span class="param-value" id="stepsVal">30</span>
+        </div>
+        <input type="range" min="10" max="50" value="30" step="5" oninput="document.getElementById('stepsVal').textContent = this.value">
+
+        <div class="param-row">
+          <span class="param-name">Seed</span>
+          <span class="param-value" id="seedVal">Random</span>
+        </div>
+        <input type="range" min="0" max="9999999" value="0" step="1" id="seedSlider" oninput="document.getElementById('seedVal').textContent = this.value == 0 ? 'Random' : this.value">
+      </div>
+
+      <!-- AI Enhancements -->
+      <div class="panel">
+        <div class="panel-title">AI Enhancements</div>
+        <div class="toggle-row">
+          <span class="toggle-label">✦ Prompt Intelligence</span>
+          <div class="toggle on" id="togglePrompt" onclick="toggleFeature(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">🎨 Color Grading</span>
+          <div class="toggle on" id="toggleColor" onclick="toggleFeature(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">🔍 Detail Enhancement</span>
+          <div class="toggle on" id="toggleDetail" onclick="toggleFeature(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">🎞 Cinematic Lens</span>
+          <div class="toggle" id="toggleLens" onclick="toggleFeature(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">🌿 Texture Control</span>
+          <div class="toggle on" id="toggleTexture" onclick="toggleFeature(this)"></div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="panel">
+        <div class="panel-title">Session Stats</div>
+        <div class="stats-bar">
+          <div class="stat">
+            <div class="stat-val" id="statGen">0</div>
+            <div class="stat-name">Generated</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val" id="statTime">—</div>
+            <div class="stat-name">Avg. Time</div>
+          </div>
+          <div class="stat">
+            <div class="stat-val" id="statCred">∞</div>
+            <div class="stat-name">Credits</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent gallery -->
+      <div class="panel">
+        <div class="panel-title">Recent Outputs</div>
+        <div class="gallery-strip" id="galleryStrip">
+          <div class="gallery-thumb">+</div>
+          <div class="gallery-thumb" style="opacity:0.3">+</div>
+          <div class="gallery-thumb" style="opacity:0.2">+</div>
+          <div class="gallery-thumb" style="opacity:0.1">+</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  // ── State ──
+  let selectedStyle = 'photorealistic';
+  let selectedRatio = '1:1';
+  let genCount = 0;
+  let totalTime = 0;
+  let lastPrompt = '';
+  let lastImageUrl = null;
+
+  // ── API Key (replace with yours) ──
+  const API_KEY = 'sk-03rxTCEgrGyI9CDWjkRzZ8NdhrWom6ifOfSIdO35tnXGtKzg';
+
+  // ── Char counter ──
+  const promptInput = document.getElementById('promptInput');
+  promptInput.addEventListener('input', () => {
+    document.getElementById('charCount').textContent = promptInput.value.length;
+  });
+
+  // ── UI Helpers ──
+  function appendTag(tag) {
+    const ta = document.getElementById('promptInput');
+    ta.value = ta.value ? ta.value.trim() + ', ' + tag : tag;
+    ta.dispatchEvent(new Event('input'));
+  }
+
+  function setStyle(btn) {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedStyle = btn.dataset.style;
+  }
+
+  function setRatio(btn) {
+    document.querySelectorAll('.ratio-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedRatio = btn.dataset.ratio;
+    updateResInfo();
+  }
+
+  function toggleFeature(el) { el.classList.toggle('on'); }
+
+  function updateModelInfo() {
+    document.getElementById('modelInfo').textContent = document.getElementById('modelSelect').value;
+  }
+
+  function updateResInfo() {
+    const map = { '1:1':'1024×1024', '16:9':'1344×768', '9:16':'768×1344', '4:3':'1152×896', '3:4':'896×1152', '21:9':'1536×640' };
+    document.getElementById('resInfo').textContent = map[selectedRatio] || '1024×1024';
+  }
+
+  // ── Prompt Enhancement ──
+  function enhancePrompt(raw) {
+    const enhancements = [];
+    const promptOn = document.getElementById('togglePrompt').classList.contains('on');
+    const colorOn = document.getElementById('toggleColor').classList.contains('on');
+    const detailOn = document.getElementById('toggleDetail').classList.contains('on');
+    const lensOn = document.getElementById('toggleLens').classList.contains('on');
+    const textureOn = document.getElementById('toggleTexture').classList.contains('on');
+
+    if (detailOn) enhancements.push('highly detailed, masterpiece, 8k resolution');
+    if (colorOn) enhancements.push('cinematic color grading, vivid colors, perfect exposure');
+    if (lensOn) enhancements.push('35mm lens, shallow depth of field, professional photography');
+    if (textureOn) enhancements.push('hyper-realistic textures, subsurface scattering');
+    if (promptOn) enhancements.push(`${selectedStyle}`, 'award-winning, sharp focus');
+
+    return enhancements.length ? `${raw}, ${enhancements.join(', ')}` : raw;
+  }
+
+  // ── Ratio → pixel dimensions ──
+  function getRatioDimensions() {
+    const map = {
+      '1:1': { width: 1024, height: 1024 },
+      '16:9': { width: 1344, height: 768 },
+      '9:16': { width: 768, height: 1344 },
+      '4:3': { width: 1152, height: 896 },
+      '3:4': { width: 896, height: 1152 },
+      '21:9': { width: 1536, height: 640 },
+    };
+    return map[selectedRatio] || { width: 1024, height: 1024 };
+  }
+
+  // ── UI State helpers ──
+  function showLoading(msg = 'AI зураг боловсруулж байна...') {
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('imageResult').style.display = 'none';
+    document.getElementById('errorCard').style.display = 'none';
+    const overlay = document.getElementById('loadingOverlay');
+    overlay.classList.add('active');
+    document.getElementById('loadingText').textContent = msg;
+    // Reset progress bar animation by re-inserting element
+    const bar = document.getElementById('progressBar');
+    bar.style.animation = 'none';
+    bar.offsetHeight; // reflow
+    bar.style.animation = '';
+    document.getElementById('generateBtn').disabled = true;
+  }
+
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.remove('active');
+    document.getElementById('generateBtn').disabled = false;
+  }
+
+  function showError(msg) {
+    hideLoading();
+    const el = document.getElementById('errorCard');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+    document.getElementById('emptyState').style.display = 'flex';
+  }
+
+  function showImage(url) {
+    hideLoading();
+    const img = document.getElementById('generatedImage');
+    img.src = url;
+    img.style.display = 'block';
+    document.getElementById('imageResult').style.display = 'flex';
+    document.getElementById('downloadBtn').style.display = '';
+    document.getElementById('shareBtn').style.display = '';
+    updateResInfo();
+    lastImageUrl = url;
+
+    // Add to gallery
+    addToGallery(url);
+
+    // Update stats
+    genCount++;
+    document.getElementById('statGen').textContent = genCount;
+  }
+
+  function addToGallery(url) {
+    const strip = document.getElementById('galleryStrip');
+    const thumb = document.createElement('div');
+    thumb.className = 'gallery-thumb';
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = 'thumb';
+    thumb.appendChild(img);
+    thumb.onclick = () => {
+      document.getElementById('generatedImage').src = url;
+      document.getElementById('imageResult').style.display = 'flex';
+      document.getElementById('emptyState').style.display = 'none';
+    };
+    strip.insertBefore(thumb, strip.firstChild);
+    if (strip.children.length > 4) strip.removeChild(strip.lastChild);
+  }
+
+  // ── Main Generate ──
+  async function generateImage() {
+    const prompt = document.getElementById('promptInput').value.trim();
+    if (!prompt) { alert('Prompt оруулна уу!'); return; }
+
+    if (API_KEY === 'YOUR_STABILITY_AI_API_KEY') {
+      // Demo mode – show placeholder
+      showLoading('Demo mode: placeholder зураг ашиглаж байна...');
+      lastPrompt = prompt;
+      await new Promise(r => setTimeout(r, 2500));
+      const { width, height } = getRatioDimensions();
+      const demoUrl = `https://picsum.photos/${Math.min(width, 800)}/${Math.min(height, 800)}?random=${Date.now()}`;
+      showImage(demoUrl);
+      document.getElementById('statTime').textContent = '2.5s';
+      return;
+    }
+
+    const enhanced = enhancePrompt(prompt);
+    const negPrompt = document.getElementById('negPrompt').value.trim() || 'blurry, low quality, distorted, watermark, text, ugly, bad anatomy';
+    const model = document.getElementById('modelSelect').value;
+    const { width, height } = getRatioDimensions();
+    const seed = parseInt(document.getElementById('seedSlider').value) || 0;
+
+    lastPrompt = prompt;
+    showLoading('Stability AI API-д холбогдож байна...');
+
+    const startTime = Date.now();
+
+    try {
+      const formData = new FormData();
+      formData.append('prompt', enhanced);
+      formData.append('negative_prompt', negPrompt);
+      formData.append('aspect_ratio', selectedRatio.replace(':', ':'));
+      formData.append('model', model);
+      formData.append('output_format', 'jpeg');
+      if (seed > 0) formData.append('seed', seed);
+
+      document.getElementById('loadingText').textContent = 'Зураг дүрсэлж байна...';
+
+      const response = await fetch('https://api.stability.ai/v2beta/stable-image/generate/sd3', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${API_KEY}`,
+          'Accept': 'image/*'
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`API Error ${response.status}: ${errText}`);
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+
+      totalTime += parseFloat(elapsed);
+      document.getElementById('statTime').textContent = elapsed + 's';
+      showImage(url);
+
+    } catch (err) {
+      console.error(err);
+      showError('Зураг үүсгэхэд алдаа гарлаа: ' + err.message + '\n\nAPI key тохиргоогоо шалгана уу. Demo горим ашиглахыг хүсвэл API key-ийг "YOUR_STABILITY_AI_API_KEY" гэж үлдээнэ үү.');
+    }
+  }
+
+  async function generateVariation() {
+    if (!lastPrompt) { alert('Эхлээд зураг үүсгэнэ үү.'); return; }
+    document.getElementById('promptInput').value = lastPrompt;
+    await generateImage();
+  }
+
+  function downloadImage() {
+    if (!lastImageUrl) return;
+    const a = document.createElement('a');
+    a.href = lastImageUrl;
+    a.download = `nova-ai-${Date.now()}.jpg`;
+    a.click();
+  }
+
+  function copyPrompt() {
+    navigator.clipboard.writeText(lastPrompt || document.getElementById('promptInput').value);
+    const btn = document.getElementById('shareBtn');
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = orig, 1500);
+  }
+
+  // Init
+  updateResInfo();
+  updateModelInfo();
+</script>
+</body>
+</html>
